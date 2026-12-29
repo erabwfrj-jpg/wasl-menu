@@ -190,7 +190,9 @@ Object.assign(A,{
  delMeal(i){if(!confirm("حذف الوجبة؟"))return;R().menu=R().menu.filter(x=>x.id!==i);done()},
  add(i){if(R().status!=="active")return;cart[i]=(cart[i]||0)+1;render()},
  clear(){cart={};render()},
- checkout(){const r=R(),a=db.addr.find(x=>x.id===val("ad")),phone=val("phone");
+ checkout(){
+
+pos = pos || { lat: 26.54, Ing: 44.2 }; const r=R(),a=db.addr.find(x=>x.id===val("ad" )),phone=val("phone");
   if(!phone)return alert("أدخل رقم هاتفك.");
   if(!zones(r).includes(a.hood.trim()))return alert("حي هذا العنوان خارج نطاق توصيل المطعم أو لم يُحدد النطاق.");
   const what=r.menu.filter(x=>cart[x.id]).map(x=>`${cart[x.id]} × ${x.name} (${x.size}) بسعر ${x.price}`).join("، ");
