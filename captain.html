@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وَصْل — صفحة الكباتن</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --info: #2563eb;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .status-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .status-toggle.offline { background: #4b5563; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #4ade80; }
+    .status-toggle.offline .dot { background: #f87171; }
+    main { max-width: 720px; margin: 0 auto; padding: 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .order-id { font-weight: 700; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+    .badge-pending { background: #fef3c7; color: var(--warning); }
+    .badge-accepted { background: #dbeafe; color: var(--info); }
+    .badge-picked_up { background: #e0e7ff; color: #4338ca; }
+    .badge-on_the_way { background: #ccfbf1; color: var(--primary-dark); }
+    .badge-delivered { background: #dcfce7; color: #15803d; }
+    .badge-rejected { background: #fee2e2; color: var(--danger); }
+    .meta { margin: 6px 0; color: var(--muted); }
+    .meta strong { color: var(--text); }
+    .items { margin: 8px 0; padding-right: 20px; color: var(--text); }
+    .prices {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: #f9fafb;
+      padding: 10px;
+      border-radius: 10px;
+      margin: 10px 0;
+    }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-accept { background: var(--primary); color: #fff; }
+    .btn-reject { background: var(--danger); color: #fff; }
+    .btn-next { background: var(--info); color: #fff; }
+    .empty { text-align: center; color: var(--muted); padding: 40px; }
+    .toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+    .btn-demo {
+      background: transparent;
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>وَصْل — لوحة الكباتن</h1>
+    <button id="availabilityBtn" class="status-toggle" type="button">
+      <span class="dot"></span>
+      <span id="availabilityText">متاح</span>
+    </button>
+  </header>
+  <main>
+    <div class="toolbar">
+      <button id="demoBtn" class="btn-demo" type="button">+ إضافة طلب تجريبي</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="pending" type="button">معلّقة</button>
+      <button class="tab" data-tab="active" type="button">قيد التنفيذ</button>
+      <button class="tab" data-tab="delivered" type="button">مكتملة</button>
+      <button class="tab" data-tab="rejected" type="button">مرفوضة</button>
+    </div>
+    <div id="ordersList"></div>
+  </main>
+  <script>
+    const ORDERS_KEY = "wasl_orders";
+    const STATUS_KEY = "wasl_captain_available";
+    const STATUS_LABELS = {
+      pending: "بانتظار القبول",
+      accepted: "تم القبول",
+      picked_up: "تم الاستلام من المطعم",
+      on_the_way: "في الطريق للعميل",
+      delivered: "تم التوصيل",
+      rejected: "مرفوض"
+    };
+    const NEXT_STEP = {
+      accepted: { status: "picked_up", label: "تم الاستلام من المطعم" },
+      picked_up: { status: "on_the_way", label: "في الطريق للعميل" },
+      on_the_way: { status: "delivered", label: "تم التوصيل" }
+    };
+    let currentTab = "pending";
+
+    function loadOrders() {
+      try {
+        const raw = localStorage.getItem(ORDERS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch { return []; }
+    }
+    function saveOrders(orders) { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)); }
+    function isAvailable() {
+      const saved = localStorage.getItem(STATUS_KEY);
+      return saved === null ? true : saved === "true";
+    }
+    function renderAvailability() {
+      const available = isAvailable();
+      const btn = document.getElementById("availabilityBtn");
+      const text = document.getElementById("availabilityText");
+      btn.classList.toggle("offline", !available);
+      text.textContent = available ? "متاح" : "غير متاح";
+    }
+    function updateOrderStatus(orderId, newStatus) {
+      const orders = loadOrders();
+      const idx = orders.findIndex(o => String(o.id) === String(orderId));
+      if (idx === -1) return;
+      orders[idx].status = newStatus;
+      orders[idx].updatedAt = new Date().toISOString();
+      saveOrders(orders);
+      renderOrders();
+    }
+    function filterOrders(orders) {
+      if (currentTab === "pending") return orders.filter(o => o.status === "pending");
+      if (currentTab === "active") {
+        return orders.filter(o => ["accepted", "picked_up", "on_the_way"].includes(o.status));
+      }
+      return orders.filter(o => o.status === currentTab);
+    }
+    function renderOrders() {
+      const container = document.getElementById("ordersList");
+      const available = isAvailable();
+      if (currentTab === "pending" && !available) {
+        container.innerHTML = '<div class="empty">أنت الآن غير متاح. فعّل زر "متاح" لاستقبال الطلبـات الجديدة.</div>';
+        return;
+      }
+      const orders = filterOrders(loadOrders());
+      if (orders.length === 0) {
+        container.innerHTML = '<div class="empty">لا توجد طلبات في هذا القسم حالياً.</div>';
+        return;
+      }
+      container.innerHTML = orders.map(order => {
+        const itemsList = Array.isArray(order.items) ? order.items.map(i => typeof i === "string" ? i : (i.name + (i.qty ? " × " + i.qty : ""))) : [];
+        const itemsHtml = itemsList.length ? '<ul class="items">' + itemsList.map(i => '<li>' + i + '</li>').join("") + '</ul>' : "";
+        let actionsHtml = "";
+        if (order.status === "pending") {
+          actionsHtml = '<button class="btn btn-accept" onclick="updateOrderStatus(\'' + order.id + '\', \'accepted\')">قبول الطلب</button>' +
+            '<button class="btn btn-reject" onclick="updateOrderStatus(\'' + order.id + '\', \'rejected\')">رفض</button>';
+        } else if (NEXT_STEP[order.status]) {
+          const next = NEXT_STEP[order.status];
+          actionsHtml = '<button class="btn btn-next" onclick="updateOrderStatus(\'' + order.id + '\', \'' + next.status + '\')">' + next.label + '</button>';
+        }
+        const price = Number(order.price || 0);
+        const deliveryFee = Number(order.deliveryFee || 0);
+        const total = price + deliveryFee;
+        return (
+          '<article class="card">' +
+          '<div class="card-top"><span class="order-id">طلب #' + order.id + '</span><span class="badge badge-' + order.status + '">' + (STATUS_LABELS[order.status] || order.status) + '</span></div>' +
+          '<p class="meta"><strong>المطعم:</strong> ' + (order.restaurant || "غير محدد") + '</p>' +
+          '<p class="meta"><strong>العنوان:</strong> ' + (order.address || "غير محدد") + '</p>' + itemsHtml +
+          '<div class="prices"><span><strong>الطلب:</strong> ' + price + ' ج.م</span><span><strong>التوصيل:</strong> ' + deliveryFee + ' ج.م</span><span><strong>الإجمالي:</strong> ' + total + ' ج.م</span></div>' +
+          (actionsHtml ? '<div class="actions">' + actionsHtml + '</div>' : "") +
+          '</article>'
+        );
+      }).join("");
+    }
+    document.getElementById("availabilityBtn").addEventListener("click", () => {
+      localStorage.setItem(STATUS_KEY, String(!isAvailable()));
+      renderAvailability();
+      renderOrders();
+    });
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        currentTab = tab.dataset.tab;
+        renderOrders();
+      });
+    });
+    document.getElementById("demoBtn").addEventListener("click", () => {
+      const orders = loadOrders();
+      const newOrder = {
+        id: String(Date.now()).slice(-6),
+        status: "pending",
+        restaurant: "مطعم وَصْل التجريبي",
+        items: ["وجبة مشاوي × 1", "عصير برتقال × 2"],
+        price: 180,
+        deliveryFee: 25,
+        address: "شارع التحرير - بولاق الدكرور",
+        createdAt: new Date().toISOString()
+      };
+      orders.unshift(newOrder);
+      saveOrders(orders);
+      currentTab = "pending";
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "pending"));
+      renderOrders();
+    });
+    window.addEventListener("storage", (e) => {
+      if (e.key === ORDERS_KEY || e.key === STATUS_KEY) {
+        renderAvailability();
+        renderOrders();
+      }
+    });
+    renderAvailability();
+    renderOrders();
+  </script>
+</body>
+</html>
