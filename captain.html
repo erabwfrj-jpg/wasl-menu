@@ -236,36 +236,26 @@
       });
     });
     document.getElementById("demoBtn").addEventListener("click", () => {
-      const orders = loadOrders();
-      const newOrder = {
+      document.getElementById("demoBtn").addEventListener("click", async () => {
+    const newOrder = {
         id: String(Date.now()).slice(-6),
         status: "pending",
-        restaurant: "مطعم وَصْل التجريبي",
+        restaurant: "مطعم وصل التجريبي",
         items: ["وجبة مشاوي × 1", "عصير برتقال × 2"],
         price: 180,
         deliveryFee: 25,
         address: "المكلا الكل - حضرموت المكلا",
         createdAt: new Date().toISOString()
-      };
-      async function submitOrderToSupabase(order) {
-const { data, error } = await supabase
-.from('orders')
-.insert([{
-restaurant_name: order.restaurantName,
-items: order.items,
-total_price: order.totalPrice,
-delivery_fee: order.deliveryFee ?? null,
-status: 'جديد',
-created_at: new Date().toISOString()
-}])
+    };
 
-.single();
-if (error) {
-console.error('Supabase insert error:', error.message);
-return { ok: false, error };
-}
-return { ok: true, data };
-      }
+    const result = await submitOrderToSupabase(newOrder);
+    if (result.ok) {
+        renderOrders();
+    } else {
+        alert("حدث خطأ أثناء إرسال الطلب لقاعدة البيانات.");
+    }
+});
+
       
       currentTab = "pending";
       document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "pending"));
