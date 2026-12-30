@@ -266,7 +266,7 @@ return { ok: false, error };
 }
 return { ok: true, data };
       }
-      saveOrders(orders);
+      
       currentTab = "pending";
       document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === "pending"));
       renderOrders();
